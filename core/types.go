@@ -30,6 +30,12 @@ type Executable interface {
 
 	// GetDependencyParams 获取组件依赖的外部参数列表
 	GetDependencyParams() []string
+
+	// GetRequiredIntParams 获取组件核心逻辑执行所需的内部参数列表
+	GetRequiredIntParams() []string
+
+	// GetEmittedIntParams 获取组件要发射所需的内部参数列表
+	GetEmittedIntParams() []string
 }
 
 // -------------------- 组件类型常量 --------------------

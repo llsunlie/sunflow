@@ -229,6 +229,16 @@ func (f *Flow) GetDependencyParams() []string {
 	return f.monitor.GetDependencyParams()
 }
 
+// GetRequiredIntParams 获取组件核心逻辑执行所需的内部参数列表
+func (f *Flow) GetRequiredIntParams() []string {
+	return f.monitor.GetRequiredIntParams()
+}
+
+// GetEmittedIntParams 获取组件要发射所需的内部参数列表
+func (f *Flow) GetEmittedIntParams() []string {
+	return f.emitter.GetRequiredIntParams()
+}
+
 // -------------------- 核心逻辑辅助方法 --------------------
 
 // startAllSubComps 启动所有子组件

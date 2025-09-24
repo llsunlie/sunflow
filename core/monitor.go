@@ -6,19 +6,23 @@ package sunflow
 // 2. 转换外部参数为内部参数
 type Monitor struct {
 	extToInt  map[string]string // 外部参数名→内部参数名
-	extParams []string          // 组件依赖的外部参数列表
+	extParams []string          // 外部参数列表
+	intParams []string          // 内部参数列表
 }
 
 // NewMonitor 创建参数监听实例
 func NewMonitor(extToInt map[string]string) *Monitor {
+	intParams := make([]string, 0, len(extToInt))
 	extParams := make([]string, 0, len(extToInt))
-	for p := range extToInt {
-		extParams = append(extParams, p)
+	for extKey, intKey := range extToInt {
+		extParams = append(extParams, extKey)
+		intParams = append(intParams, intKey)
 	}
 
 	return &Monitor{
 		extToInt:  extToInt,
 		extParams: extParams,
+		intParams: intParams,
 	}
 }
 
@@ -83,4 +87,9 @@ func (m *Monitor) extParamsToInt(parentCtx, localCtx ParamContext) error {
 // GetDependencyParams 获取组件依赖的外部参数列表
 func (m *Monitor) GetDependencyParams() []string {
 	return m.extParams
+}
+
+// GetRequiredIntParams 获取组件核心逻辑执行所需的内部参数列表
+func (m *Monitor) GetRequiredIntParams() []string {
+	return m.intParams
 }

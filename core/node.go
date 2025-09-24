@@ -168,6 +168,16 @@ func (n *Node) GetDependencyParams() []string {
 	return n.monitor.GetDependencyParams()
 }
 
+// GetRequiredIntParams 获取组件核心逻辑执行所需的内部参数列表
+func (n *Node) GetRequiredIntParams() []string {
+	return n.monitor.GetRequiredIntParams()
+}
+
+// GetEmittedIntParams 获取组件要发射所需的内部参数列表
+func (n *Node) GetEmittedIntParams() []string {
+	return n.emitter.GetRequiredIntParams()
+}
+
 // -------------------- 核心逻辑辅助方法 --------------------
 
 // setStatus 更新 Node 状态

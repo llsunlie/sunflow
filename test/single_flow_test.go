@@ -93,7 +93,7 @@ func TestSingleFlow(t *testing.T) {
 			"order.basic_info":   "final.basic_info",   // 发射给物流流程
 			"order.payment_info": "final.payment_info", // 发射给主流程
 		},
-		Components: []sunflow.Executable{orderCreator, paymentProcessor},
+		Components: []sunflow.Component{orderCreator, paymentProcessor},
 		Timeout:    5 * time.Second, // 流程自身超时（继承主流程控制）
 	})
 	if err != nil {

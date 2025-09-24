@@ -205,7 +205,7 @@ func TestMultiFlow(t *testing.T) {
 			"order.basic_info":   "order.basic_info",   // 发射给物流流程
 			"order.payment_info": "order.payment_info", // 发射给主流程
 		},
-		Components: []sunflow.Executable{orderCreator, paymentProcessor},
+		Components: []sunflow.Component{orderCreator, paymentProcessor},
 		Timeout:    5 * time.Second, // 流程自身超时（继承主流程控制）
 	})
 	if err != nil {
@@ -222,7 +222,7 @@ func TestMultiFlow(t *testing.T) {
 		EmitterMap: map[string]string{
 			"logistics.delivery_info": "logistics.delivery_info", // 发射给主流程
 		},
-		Components: []sunflow.Executable{stockChecker, logisticsCreator},
+		Components: []sunflow.Component{stockChecker, logisticsCreator},
 		Timeout:    4 * time.Second, // 流程自身超时（继承主流程控制）
 	})
 	if err != nil {
@@ -240,7 +240,7 @@ func TestMultiFlow(t *testing.T) {
 			"order.payment_info":      "final.payment",   // 最终支付结果
 			"logistics.delivery_info": "final.logistics", // 最终物流结果
 		},
-		Components: []sunflow.Executable{orderFlow, logisticsFlow},
+		Components: []sunflow.Component{orderFlow, logisticsFlow},
 		Timeout:    8 * time.Second, // 主流程超时（控制所有子流程）
 	})
 	if err != nil {

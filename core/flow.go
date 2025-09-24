@@ -3,21 +3,22 @@ package sunflow
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"time"
 )
 
 // Flow 工作流容器
 type Flow struct {
-	id       string                // 工作流 ID
-	monitor  *Monitor              // 参数监听器
-	emitter  *Emitter              // 结果发射器
-	comps    map[string]Executable // 子组件映射：组件名→实例
-	localCtx ParamContext          // 内部参数上下文
-	timeout  time.Duration         // 流程整体超时时间
-	status   Status                // 流程当前状态
-	mu       sync.Mutex            // 状态/数据锁
-	wg       sync.WaitGroup        // 子组件等待组
+	id       string               // 工作流 ID
+	monitor  *Monitor             // 参数监听器
+	emitter  *Emitter             // 结果发射器
+	comps    map[string]Component // 子组件映射：组件名→实例
+	localCtx ParamContext         // 内部参数上下文
+	timeout  time.Duration        // 流程整体超时时间
+	status   Status               // 流程当前状态
+	mu       sync.Mutex           // 状态/数据锁
+	wg       sync.WaitGroup       // 子组件等待组
 }
 
 // BackupFlowCfg 备份配置
@@ -27,12 +28,12 @@ var BackupFlowCfg FlowCfg
 func NewFlow(cfg FlowCfg) (*Flow, error) {
 	BackupFlowCfg = cfg
 	// 基础配置校验
-	if cfg.ID == "" {
-		return nil, ErrCompIDEmpty()
+	if cfg.ID == "" || strings.Contains(cfg.ID, ".") {
+		return nil, ErrCompID()
 	}
 
 	// 初始化子组件存储（校验组件唯一性和参数冲突）
-	subComps := make(map[string]Executable, len(cfg.Components))
+	subComps := make(map[string]Component, len(cfg.Components))
 	// 参数所有者映射（校验参数唯一性）
 	paramOwn := make(map[string]string)
 	// 监控参数（子组件发射参数不能与 Flow 监控的内部启动参数冲突）
@@ -252,7 +253,7 @@ func (f *Flow) startAllSubComps() <-chan error {
 	// 异步启动所有子组件
 	for _, comp := range f.comps {
 		f.wg.Add(1)
-		go func(c Executable) {
+		go func(c Component) {
 			defer f.wg.Done()
 			if err := c.Execute(f.localCtx); err != nil {
 				// 只接受第一个错误
@@ -324,4 +325,82 @@ func (f *Flow) setStatus(status Status) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.status = status
+}
+
+// -------------------- 可视化拓扑结构 --------------------
+
+// GetComponentVisual 获取 Flow 的可视化拓扑结构
+func (f *Flow) GetComponentVisual(
+	parentCtx ParamContext, parentComponent *ComponentVisual) *ComponentVisual {
+
+	if parentComponent == nil {
+		parentComponent = HiddenComponentVisual
+	}
+
+	// 1. 构建可视化拓扑
+	componentVisual := &ComponentVisual{
+		Type:              ComponentFlow,
+		ID:                f.id,
+		Status:            f.GetStatus(),
+		ExtParamsToIntMap: f.getExtParamsToIntMap(parentCtx),
+		IntParamsToExtMap: f.getIntParamsToExtMap(parentCtx),
+		ParamContext:      nil,
+		SubComponents:     nil,
+		ParentComponent:   parentComponent,
+		VisualLevel:       parentComponent.VisualLevel + 1,
+	}
+
+	// 2. 获取子组件可视化拓扑
+	subComponents := map[string]*ComponentVisual{}
+	for _, comp := range f.comps {
+		compVis := comp.GetComponentVisual(f.localCtx, componentVisual)
+		subComponents[compVis.ID] = compVis
+	}
+	componentVisual.SubComponents = subComponents
+
+	// 3. 获取参数上下文列表
+	paramContext := map[string]*ParamContextItem{}
+	// 获取监听参数的映射
+	for extKey, intKey := range f.monitor.GetExtParamsToIntMap() {
+		item := &ParamContextItem{
+			Param: f.id + "." + intKey,
+			From:  parentCtx.GetID() + "." + extKey,
+		}
+		paramContext[item.Param] = item
+	}
+	// 获取子组件的参数贡献
+	for _, comp := range subComponents {
+		for extKey, intKey := range comp.ExtParamsToIntMap {
+			item := &ParamContextItem{
+				Param: f.id + "." + extKey,
+				From:  comp.ID + "." + intKey,
+			}
+			paramContext[item.Param] = item
+		}
+	}
+	componentVisual.ParamContext = paramContext
+
+	return componentVisual
+}
+
+// getExtParamsToIntMap 获取外部参数名到内部参数名的映射
+func (f *Flow) getExtParamsToIntMap(parentCtx ParamContext) map[string]string {
+	extParamsToIntMap := map[string]string{}
+	for extKey, intKey := range f.monitor.GetExtParamsToIntMap() {
+		extKeyVisual := parentCtx.GetID() + "." + extKey
+		intKeyVisual := f.GetID() + "." + intKey
+		extParamsToIntMap[extKeyVisual] = intKeyVisual
+	}
+	return extParamsToIntMap
+}
+
+// getIntParamsToExtMap 获取内部参数名到外部参数名的映射
+func (f *Flow) getIntParamsToExtMap(parentCtx ParamContext) map[string]string {
+	intParamsToExtMap := map[string]string{}
+	for intKey, extKey := range f.emitter.GetIntParamsToExtMap() {
+		intKeyVisual := f.GetID() + "." + intKey
+		extKeyVisual := parentCtx.GetID() + "." + extKey
+		intParamsToExtMap[intKeyVisual] = extKeyVisual
+	}
+	return intParamsToExtMap
 }

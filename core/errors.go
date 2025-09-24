@@ -2,9 +2,9 @@ package sunflow
 
 import "fmt"
 
-// ErrCompIDEmpty 组件 ID 为空
-func ErrCompIDEmpty() error {
-	return fmt.Errorf("组件 ID 不能为空")
+// ErrCompID 组件 ID 错误
+func ErrCompID() error {
+	return fmt.Errorf("组件 ID 错误（不能为空，且不能包含'.'符号")
 }
 
 // ErrCompExists 组件已存在

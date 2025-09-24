@@ -93,3 +93,8 @@ func (m *Monitor) GetDependencyParams() []string {
 func (m *Monitor) GetRequiredIntParams() []string {
 	return m.intParams
 }
+
+// GetExtParamsToIntMap 获取外部参数名到内部参数名的映射
+func (m *Monitor) GetExtParamsToIntMap() map[string]string {
+	return m.extToInt
+}

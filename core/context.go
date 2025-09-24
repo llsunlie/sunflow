@@ -81,9 +81,6 @@ func NewRootCtx() ParamContext {
 
 // GetID 获取上下文 ID
 func (c *BaseContext) GetID() string {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-
 	return c.compID
 }
 

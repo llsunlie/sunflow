@@ -55,3 +55,8 @@ func (e *Emitter) GetEmitParams() []string {
 func (e *Emitter) GetRequiredIntParams() []string {
 	return e.intParams
 }
+
+// GetIntParamsToExtMap 获取内部参数到外部参数的映射
+func (e *Emitter) GetIntParamsToExtMap() map[string]string {
+	return e.intToExt
+}

@@ -7,9 +7,9 @@ import (
 
 // -------------------- 可执行组件接口 --------------------
 
-// Executable 所有组件必须实现的接口
-type Executable interface {
-	// Execute 执行组件完整生命周期（参数等待→业务逻辑→结果发射）
+// Component 所有组件必须实现的接口
+type Component interface {
+	// Component 执行组件完整生命周期（参数等待→业务逻辑→结果发射）
 	// parentCtx：父组件的参数上下文，用于参数传递和生命周期控制
 	Execute(parentCtx ParamContext) error
 
@@ -36,6 +36,11 @@ type Executable interface {
 
 	// GetEmittedIntParams 获取组件要发射所需的内部参数列表
 	GetEmittedIntParams() []string
+
+	// GetComponentVisual 获取组件可视化拓扑结构
+	GetComponentVisual(
+		parentCtx ParamContext, parentComponent *ComponentVisual,
+	) *ComponentVisual
 }
 
 // -------------------- 组件类型常量 --------------------
@@ -172,6 +177,45 @@ type FlowCfg struct {
 	ID         string            // 组件 ID
 	MonitorMap map[string]string // 输入映射：外部参数名→内部参数名
 	EmitterMap map[string]string // 输出映射：内部参数名→外部参数名
-	Components []Executable      // Flow 包含的子组件（Node/Flow）
+	Components []Component       // Flow 包含的子组件（Node/Flow）
 	Timeout    time.Duration     // Flow 整体超时时间
 }
+
+// -------------------- 可视化拓扑结构体 --------------------
+
+// ComponentVisual 组件可视化拓扑
+type ComponentVisual struct {
+	Type              ComponentType                `json:"type"`
+	ID                string                       `json:"id"`
+	Status            Status                       `json:"status"`
+	ExtParamsToIntMap map[string]string            `json:"extParamsToIntMap"`
+	IntParamsToExtMap map[string]string            `json:"intParamsToExtMap"`
+	ParamContext      map[string]*ParamContextItem `json:"paramContext"`
+	SubComponents     map[string]*ComponentVisual  `json:"subComponents"`
+	ParentComponent   *ComponentVisual             `json:"parentComponent"`
+	VisualLevel       int                          `json:"visualLevel"`
+}
+
+// ParamContextItem 参数上下文项目
+type ParamContextItem struct {
+	Param string `json:"param"`
+	From  string `json:"from"`
+}
+
+// HiddenComponentVisual 隐藏的临时可视化拓扑结构
+var HiddenComponentVisual = &ComponentVisual{
+	Type:              ComponentFlow,
+	ID:                "",
+	Status:            StatusIdle,
+	ExtParamsToIntMap: nil,
+	IntParamsToExtMap: nil,
+	ParamContext:      nil,
+	SubComponents:     nil,
+	ParentComponent:   nil,
+	VisualLevel:       0,
+}
+
+// TODO
+// 1. 运行日志能否覆盖可视化拓扑中的组件状态变更
+// 状态包括：外部各参数就绪时间，内部各参数就绪时间，组件状态，重试次数
+// 2. 变更 Node 组件获取载入外部参数的逻辑，非在 parentCtx 中 checkAllParams 的方式

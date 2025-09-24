@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 )
@@ -29,8 +30,8 @@ var BackupNodeCfg NodeCfg
 func NewNode(cfg NodeCfg) (*Node, error) {
 	BackupNodeCfg = cfg
 	// 基础配置校验
-	if cfg.ID == "" {
-		return nil, ErrCompIDEmpty()
+	if cfg.ID == "" || strings.Contains(cfg.ID, ".") {
+		return nil, ErrCompID()
 	}
 	if cfg.Runner == nil {
 		return nil, ErrRunnerEmpty(cfg.ID)
@@ -246,4 +247,48 @@ func (n *Node) run(
 	}
 
 	return postOut, nil
+}
+
+// -------------------- 可视化结构 --------------------
+
+// GetComponentVisual 获取 Node 的可视化结构
+func (n *Node) GetComponentVisual(
+	parentCtx ParamContext, parentComponent *ComponentVisual) *ComponentVisual {
+
+	if parentComponent == nil {
+		parentComponent = HiddenComponentVisual
+	}
+	return &ComponentVisual{
+		Type:              ComponentNode,
+		ID:                n.id,
+		Status:            n.GetStatus(),
+		ExtParamsToIntMap: n.getExtParamsToIntMap(parentCtx),
+		IntParamsToExtMap: n.getIntParamsToExtMap(parentCtx),
+		ParamContext:      nil,
+		SubComponents:     nil,
+		ParentComponent:   parentComponent,
+		VisualLevel:       parentComponent.VisualLevel + 1,
+	}
+}
+
+// getExtParamsToIntMap 获取外部参数名到内部参数名的映射
+func (n *Node) getExtParamsToIntMap(parentCtx ParamContext) map[string]string {
+	extParamsToIntMap := map[string]string{}
+	for extKey, intKey := range n.monitor.GetExtParamsToIntMap() {
+		extKeyVisual := parentCtx.GetID() + "." + extKey
+		intKeyVisual := n.GetID() + "." + intKey
+		extParamsToIntMap[extKeyVisual] = intKeyVisual
+	}
+	return extParamsToIntMap
+}
+
+// getIntParamsToExtMap 获取内部参数名到外部参数名的映射
+func (n *Node) getIntParamsToExtMap(parentCtx ParamContext) map[string]string {
+	intParamsToExtMap := map[string]string{}
+	for intKey, extKey := range n.emitter.GetIntParamsToExtMap() {
+		intKeyVisual := n.GetID() + "." + intKey
+		extKeyVisual := parentCtx.GetID() + "." + extKey
+		intParamsToExtMap[intKeyVisual] = extKeyVisual
+	}
+	return intParamsToExtMap
 }

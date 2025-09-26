@@ -101,7 +101,7 @@ type ExecLog struct {
 // ExecLogItem 记录 Flow 运行时数据流
 type ExecLogItem struct {
 	Time       time.Time     `json:"time"`
-	CompChain  string        `json:"compChain"`
+	CompChain  []string      `json:"compChain"`
 	CompID     string        `json:"compId"`
 	CompType   ComponentType `json:"compType"`
 	CompStatus Status        `json:"compStatus"`

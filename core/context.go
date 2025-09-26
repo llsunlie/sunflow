@@ -31,7 +31,7 @@ type ParamContext interface {
 
 	// 监控与记录
 	SetCompChain(parentCtx ParamContext)         // 设置组件执行链
-	GetCompChain() string                        // 获取组件执行链
+	GetCompChain() []string                      // 获取组件执行链
 	AppendExecLog(compStatus Status, msg string) // 追加执行流程日志
 	GetExecLog() *ExecLog                        // 获取执行流程日志
 	GetExecLogChan() <-chan *ExecLogItem         // 获取执行流程日志通道
@@ -64,9 +64,7 @@ func NewBaseCtx(compID string, compType ComponentType) ParamContext {
 // NewRootCtx 创建根上下文实例
 func NewRootCtx() ParamContext {
 	compID := "root"
-	// 设置根调用链为 root
-	ctx := context.WithValue(context.Background(), CtxCompChain, compID)
-	ctx, cancel := context.WithCancel(ctx)
+	ctx, cancel := context.WithCancel(context.Background())
 	return &BaseContext{
 		compID:   compID,
 		compType: ComponentFlow,
@@ -261,15 +259,26 @@ func (c *BaseContext) SetCompChain(parentCtx ParamContext) {
 	defer c.mu.Unlock()
 
 	parentCompChain := parentCtx.GetCompChain()
-	c.ctx = context.WithValue(c.ctx, CtxCompChain, parentCompChain+"."+c.compID)
+	if parentCompChain == nil {
+		c.ctx = context.WithValue(c.ctx, CtxCompChain, []string{c.compID})
+	} else {
+		compChain := []string{}
+		copy(compChain, parentCompChain)
+		compChain = append(compChain, c.compID)
+		c.ctx = context.WithValue(c.ctx, CtxCompChain, compChain)
+	}
 }
 
 // GetCompChain 获取组件调用链
-func (c *BaseContext) GetCompChain() string {
+func (c *BaseContext) GetCompChain() []string {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 
-	res := c.ctx.Value(CtxCompChain).(string)
+	compChain := c.ctx.Value(CtxCompChain)
+	if compChain == nil {
+		return nil
+	}
+	res := compChain.([]string)
 	return res
 }
 
@@ -293,9 +302,13 @@ func (c *BaseContext) AppendExecLog(compStatus Status, msg string) {
 	// 获取执行日志
 	execLog := c.ctx.Value(CtxExecLog).(*ExecLog)
 	execLogChan := c.ctx.Value(CtxExecLogChan).(chan *ExecLogItem)
+	compChain := []string{}
+	if c.ctx.Value(CtxCompChain) != nil {
+		compChain = c.ctx.Value(CtxCompChain).([]string)
+	}
 	execLogItem := &ExecLogItem{
 		Time:       time.Now(),
-		CompChain:  c.ctx.Value(CtxCompChain).(string),
+		CompChain:  compChain,
 		CompID:     c.compID,
 		CompType:   c.compType,
 		CompStatus: compStatus,

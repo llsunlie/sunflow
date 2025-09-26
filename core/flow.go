@@ -139,14 +139,14 @@ func (f *Flow) Execute(parentCtx ParamContext) error {
 	f.localCtx.AppendExecLog(StatusRunning, "所有子组件启动完毕")
 
 	// 4. 监控是否内部参数准备就绪
-	f.localCtx.AppendExecLog(StatusRunning, "等待发射条件满足")
+	f.localCtx.AppendExecLog(StatusEmitStage, "等待发射条件满足")
 	emitReadyChan, emitReadyErrChan := f.monitorEmitReady(parentCtx)
 
 	// 5. 等待流程完成（正常完成、上下文取消或子组件错误）
 	select {
 	case <-emitReadyChan:
 		// 内部参数准备就绪，发射参数到父上下文
-		f.localCtx.AppendExecLog(StatusRunning, "发射条件满足")
+		f.localCtx.AppendExecLog(StatusEmitStage, "发射条件满足")
 		err = f.emitter.Emit(parentCtx, f.localCtx)
 		if err != nil {
 			return err

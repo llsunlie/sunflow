@@ -67,7 +67,8 @@ func (n *Node) Execute(parentCtx ParamContext) error {
 				n.localCtx.AppendExecLog(StatusStopped, "执行被取消")
 			default:
 				n.setStatus(StatusFailed)
-				n.localCtx.AppendExecLog(StatusFailed, "执行失败")
+				n.localCtx.AppendExecLog(StatusFailed,
+					fmt.Sprintf("执行失败，错误信息: %v", err))
 			}
 		} else {
 			n.setStatus(StatusSuccess)
@@ -98,11 +99,11 @@ func (n *Node) Execute(parentCtx ParamContext) error {
 
 	// 3. 执行业务逻辑
 	n.setStatus(StatusRunning)
-	// 添加核心逻辑超时控制
+	// 添加主逻辑超时控制
 	n.localCtx.AddTimeoutCtrl(n.timeout)
 	defer n.localCtx.Cancel()
-	// 执行核心逻辑
-	n.localCtx.AppendExecLog(StatusRunning, "核心逻辑开始执行")
+	// 执行主逻辑
+	n.localCtx.AppendExecLog(StatusRunning, "主逻辑开始执行")
 	var result map[string]any
 	result, err = n.runWithCtx(n.localCtx.Context(), n.localCtx.Data())
 	if err != nil {
@@ -110,15 +111,15 @@ func (n *Node) Execute(parentCtx ParamContext) error {
 	}
 	// 存储执行结果
 	n.localCtx.SetMultiple(result)
-	n.localCtx.AppendExecLog(StatusRunning, "核心逻辑执行完成")
+	n.localCtx.AppendExecLog(StatusRunning, "主逻辑执行完成")
 
 	// 4. 发射执行结果到父上下文（供其他组件使用）
-	n.localCtx.AppendExecLog(StatusRunning, "准备发射执行结果")
+	n.localCtx.AppendExecLog(StatusEmitStage, "准备发射执行结果")
 	err = n.emitter.Emit(parentCtx, n.localCtx)
 	if err != nil {
 		return err
 	}
-	n.localCtx.AppendExecLog(StatusRunning, "发射执行结果完毕")
+	n.localCtx.AppendExecLog(StatusEmitStage, "发射执行结果完毕")
 	return nil
 }
 
@@ -216,13 +217,16 @@ func (n *Node) run(
 	ctx context.Context, input map[string]any) (map[string]any, error) {
 
 	// 1. 预处理阶段
+	n.localCtx.AppendExecLog(StatusPrepStage, "预处理阶段开始执行")
 	prepOut, err := n.runner.Prep(ctx, input)
 	if err != nil {
 		return nil, fmt.Errorf("预处理失败: %w", err)
 	}
+	n.localCtx.AppendExecLog(StatusPrepStage, "预处理阶段执行完成")
 	input = prepOut
 
 	// 2. 核心逻辑（带重试：核心逻辑需保证幂等性）
+	n.localCtx.AppendExecLog(StatusExecStage, "核心逻辑阶段开始执行")
 	var execOut map[string]any
 	for attempt := 0; attempt <= n.retryCnt; attempt++ {
 		out, err := n.runner.Exec(ctx, input)
@@ -233,18 +237,24 @@ func (n *Node) run(
 
 		// 最后一次尝试失败，返回最后一次错误
 		if attempt == n.retryCnt {
-			return nil, fmt.Errorf("核心逻辑执行失败（重试%d次）: %w", n.retryCnt, err)
+			return nil, fmt.Errorf(
+				"核心逻辑执行失败（重试了%d次）: %w", n.retryCnt, err)
 		}
 
 		// 重试间隔
 		time.Sleep(n.retryWait)
+		n.localCtx.AppendExecLog(StatusExecStage,
+			fmt.Sprintf("核心逻辑阶段第%v次重试执行", attempt+1))
 	}
+	n.localCtx.AppendExecLog(StatusExecStage, "核心逻辑阶段执行完成")
 
 	// 3. 后处理阶段
+	n.localCtx.AppendExecLog(StatusPostStage, "后处理阶段开始执行")
 	postOut, err := n.runner.Post(ctx, execOut)
 	if err != nil {
 		return nil, fmt.Errorf("后处理失败: %w", err)
 	}
+	n.localCtx.AppendExecLog(StatusPostStage, "后处理阶段执行完成")
 
 	return postOut, nil
 }

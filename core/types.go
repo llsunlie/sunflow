@@ -59,13 +59,17 @@ const (
 type Status string
 
 const (
-	StatusIdle    Status = "idle"    // 空闲：未启动（初始状态）
-	StatusWaiting Status = "waiting" // 等待：依赖参数未就绪
-	StatusRunning Status = "running" // 运行中：核心逻辑执行中
-	StatusSuccess Status = "success" // 已成功：所有流程执行成功
-	StatusFailed  Status = "failed"  // 已失败：执行过程出错
-	StatusTimeout Status = "timeout" // 已超时：核心逻辑执行超出限制时间
-	StatusStopped Status = "stopped" // 已停止：被强制停止
+	StatusIdle      Status = "idle"                // 空闲：未启动（初始状态）
+	StatusWaiting   Status = "waiting"             // 等待：依赖参数未就绪
+	StatusRunning   Status = "running"             // 运行中：主逻辑执行中
+	StatusPrepStage Status = "running(prep stage)" // 运行中：预处理阶段
+	StatusExecStage Status = "running(exec stage)" // 运行中：核心逻辑执行阶段
+	StatusPostStage Status = "running(post stage)" // 运行中：后处理阶段
+	StatusEmitStage Status = "running(emit stage)" // 运行中：参数发射阶段
+	StatusSuccess   Status = "success"             // 已成功：所有流程执行成功
+	StatusFailed    Status = "failed"              // 已失败：执行过程出错
+	StatusTimeout   Status = "timeout"             // 已超时：核心逻辑执行超出限制时间
+	StatusStopped   Status = "stopped"             // 已停止：被强制停止
 )
 
 // 判断组件状态是否已完成
@@ -218,4 +222,3 @@ var HiddenComponentVisual = &ComponentVisual{
 // TODO
 // 1. 运行日志能否覆盖可视化拓扑中的组件状态变更
 // 状态包括：外部各参数就绪时间，内部各参数就绪时间，组件状态，重试次数
-// 2. 变更 Node 组件获取载入外部参数的逻辑，非在 parentCtx 中 checkAllParams 的方式
